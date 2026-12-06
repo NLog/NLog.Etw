@@ -13,7 +13,7 @@ namespace NLog.Etw
     [Target("EtwEventCounter")]
     public class EtwEventCounterTarget : Target
     {
-        private static readonly ConcurrentDictionary<string, EventCounter> EventCounters = new ConcurrentDictionary<string, EventCounter>(StringComparer.OrdinalIgnoreCase);
+        private static readonly ConcurrentDictionary<string, Lazy<EventCounter>> EventCounters = new ConcurrentDictionary<string, Lazy<EventCounter>>(StringComparer.OrdinalIgnoreCase);
 
         private EventCounter? _eventCounter;
 
@@ -60,14 +60,9 @@ namespace NLog.Etw
                 }
             }
 
-            if (!EventCounters.TryGetValue(counterName, out _eventCounter))
-            {
-                _eventCounter = new EventCounter(counterName, eventSource);
-                if (!EventCounters.TryAdd(counterName, _eventCounter))
-                {
-                    _eventCounter = EventCounters[counterName];
-                }
-            }
+            var counterKey = providerName + "\n" + counterName;
+            var source = eventSource;
+            _eventCounter = EventCounters.GetOrAdd(counterKey, _ => new Lazy<EventCounter>(() => new EventCounter(counterName, source))).Value;
 
             base.InitializeTarget();
         }
